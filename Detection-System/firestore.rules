@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Pillar 2: Standalone Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGradCamGrid(grid) {
+      return grid is list
+        && grid.size() >= 1
+        && grid.size() <= 1024
+        && grid[0] is number;
+    }
+
+    function isValidTopPredictions(preds) {
+      return preds is list
+        && preds.size() >= 1
+        && preds.size() <= 38
+        && preds[0] is map
+        && preds[0].keys().hasAll(['classId', 'probability'])
+        && preds[0].keys().hasOnly(['classId', 'probability'])
+        && preds[0].classId is string
+        && preds[0].classId.size() >= 1
+        && preds[0].classId.size() <= 80
+        && preds[0].probability is number;
+    }
+
+    function isValidVisualObservations(obs) {
+      return obs is list
+        && obs.size() >= 1
+        && obs.size() <= 6
+        && obs[0] is string
+        && obs[0].size() >= 1
+        && obs[0].size() <= 400;
+    }
+
+    function isValidDiagnosisEntry(data, userId, diagnosisId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'specimenLabel', 'thumbnailDataUrl',
+          'predictedClass', 'readablePrediction', 'crop', 'conditionName',
+          'pathogen', 'isHealthy', 'confidence', 'leafCoverageEstimate',
+          'inferenceMs', 'imageWidth', 'imageHeight', 'analyzedAt',
+          'gradCamGridSize', 'gradCamGrid', 'topPredictions',
+          'visualObservations', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'specimenLabel', 'thumbnailDataUrl', 'gradCamDataUrl',
+          'predictedClass', 'readablePrediction', 'crop', 'conditionName',
+          'pathogen', 'isHealthy', 'confidence', 'leafCoverageEstimate',
+          'inferenceMs', 'imageWidth', 'imageHeight', 'analyzedAt',
+          'gradCamGridSize', 'gradCamGrid', 'topPredictions',
+          'visualObservations', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == diagnosisId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.specimenLabel is string
+        && data.specimenLabel.size() >= 1
+        && data.specimenLabel.size() <= 160
+        && data.thumbnailDataUrl is string
+        && data.thumbnailDataUrl.size() <= 140000
+        && (!('gradCamDataUrl' in data) || data.gradCamDataUrl == null || (data.gradCamDataUrl is string && data.gradCamDataUrl.size() <= 140000))
+        && data.predictedClass is string
+        && data.predictedClass.size() >= 1
+        && data.predictedClass.size() <= 80
+        && data.predictedClass.matches('^[A-Za-z0-9_(), -]+$')
+        && data.readablePrediction is string
+        && data.readablePrediction.size() >= 1
+        && data.readablePrediction.size() <= 200
+        && data.crop is string
+        && data.crop.size() >= 1
+        && data.crop.size() <= 64
+        && data.conditionName is string
+        && data.conditionName.size() >= 1
+        && data.conditionName.size() <= 120
+        && data.pathogen is string
+        && data.pathogen.size() >= 1
+        && data.pathogen.size() <= 120
+        && data.isHealthy is bool
+        && data.confidence is number
+        && data.confidence >= 0
+        && data.confidence <= 1
+        && data.leafCoverageEstimate is number
+        && data.leafCoverageEstimate >= 0
+        && data.leafCoverageEstimate <= 100
+        && data.inferenceMs is number
+        && data.inferenceMs >= 0
+        && data.imageWidth is number
+        && data.imageWidth >= 1
+        && data.imageHeight is number
+        && data.imageHeight >= 1
+        && data.analyzedAt is string
+        && data.analyzedAt.size() >= 1
+        && data.analyzedAt.size() <= 64
+        && data.gradCamGridSize is number
+        && data.gradCamGridSize >= 1
+        && data.gradCamGridSize <= 32
+        && isValidGradCamGrid(data.gradCamGrid)
+        && isValidTopPredictions(data.topPredictions)
+        && isValidVisualObservations(data.visualObservations)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /diagnoses/{diagnosisId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(diagnosisId);
+        // Pillar 8: Secure List Query explicitly validates resource.data without get()/exists()
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        // Pillar 1 & 10: Auth -> Static Validation -> Parent existence check
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(diagnosisId)
+          && isValidDiagnosisEntry(incoming(), userId, diagnosisId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        // Pillar 4 & 12: Action-based update only permits attaching/refreshing compressed visual snapshots
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(diagnosisId)
+          && isValidDiagnosisEntry(incoming(), userId, diagnosisId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['thumbnailDataUrl', 'gradCamDataUrl', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(diagnosisId);
+      }
+    }
+  }
+}

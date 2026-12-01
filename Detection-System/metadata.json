@@ -1,0 +1,5 @@
+{
+  "name": "PhytoScan — Explainable Plant Disease Detection & Plant-Care",
+  "description": "100% local multi-crop plant leaf disease classification using ResNet50 transfer learning, refined Grad-CAM localization, SQLite diagnosis history, diagnostic reporting, and offline pathology plant-care guidance.",
+  "requestFramePermissions": []
+}

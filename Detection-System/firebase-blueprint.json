@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account root document anchoring private plant diagnosis records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display label shown in the workspace header.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "DiagnosisEntry": {
+      "title": "DiagnosisEntry",
+      "description": "Saved ResNet50 leaf pathology classification and Grad-CAM localization record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID for the diagnosis entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "specimenLabel": {
+          "type": "string",
+          "description": "Specimen filename or label.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "description": "Compact compressed JPEG preview data URI.",
+          "maxLength": 140000
+        },
+        "gradCamDataUrl": {
+          "type": "string",
+          "description": "Optional compressed Grad-CAM overlay JPEG preview data URI.",
+          "maxLength": 140000
+        },
+        "predictedClass": {
+          "type": "string",
+          "description": "Canonical 38-class PlantVillage class identifier.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9_(),\\-]+$"
+        },
+        "readablePrediction": {
+          "type": "string",
+          "description": "Human-readable plant disease diagnosis summary.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "crop": {
+          "type": "string",
+          "description": "Detected crop species.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "conditionName": {
+          "type": "string",
+          "description": "Detected disease or healthy condition name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pathogen": {
+          "type": "string",
+          "description": "Causal pathogen or None for healthy specimens.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isHealthy": {
+          "type": "boolean",
+          "description": "True when the specimen is classified as healthy."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Top-1 ResNet50 softmax probability in [0, 1]."
+        },
+        "leafCoverageEstimate": {
+          "type": "number",
+          "description": "Estimated percentage of symptomatic leaf area in [0, 100]."
+        },
+        "inferenceMs": {
+          "type": "number",
+          "description": "Server inference latency in milliseconds."
+        },
+        "imageWidth": {
+          "type": "number",
+          "description": "Original specimen width in pixels."
+        },
+        "imageHeight": {
+          "type": "number",
+          "description": "Original specimen height in pixels."
+        },
+        "analyzedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when ResNet50 inference completed."
+        },
+        "gradCamGridSize": {
+          "type": "number",
+          "description": "Spatial dimension N of the NxN Grad-CAM activation grid."
+        },
+        "gradCamGrid": {
+          "type": "array",
+          "description": "Flattened NxN Grad-CAM intensity values in [0, 1]."
+        },
+        "topPredictions": {
+          "type": "array",
+          "description": "Ranked class probability entries from the 38-class model."
+        },
+        "visualObservations": {
+          "type": "array",
+          "description": "Pathology observations generated from the specimen and Grad-CAM map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the diagnosis record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the diagnosis record was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "specimenLabel",
+        "thumbnailDataUrl",
+        "predictedClass",
+        "readablePrediction",
+        "crop",
+        "conditionName",
+        "pathogen",
+        "isHealthy",
+        "confidence",
+        "leafCoverageEstimate",
+        "inferenceMs",
+        "imageWidth",
+        "imageHeight",
+        "analyzedAt",
+        "gradCamGridSize",
+        "gradCamGrid",
+        "topPredictions",
+        "visualObservations",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-scoped user profile document anchoring leaf diagnosis history."
+    },
+    "/users/{userId}/diagnoses/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/DiagnosisEntry" },
+      "description": "Owner-scoped leaf disease diagnoses, top class probabilities, and Grad-CAM snapshots."
+    }
+  }
+}
